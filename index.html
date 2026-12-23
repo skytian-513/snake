@@ -281,14 +281,59 @@ function update() {
     if (direction === "LEFT") head.x--;
     if (direction === "RIGHT") head.x++;
 
-    // 撞墙检测
-    if (
-        head.x < 0 || head.x >= count ||
-        head.y < 0 || head.y >= count
-    ) {
-        gameOver();
-        return;
+    
+// 撞墙检测：碰到边缘随机转弯
+if (
+    head.x < 0 || head.x >= count ||
+    head.y < 0 || head.y >= count
+) {
+
+    // 当前方向对应的左转和右转
+    const turns = {
+        UP: ["LEFT", "RIGHT"],
+        DOWN: ["RIGHT", "LEFT"],
+        LEFT: ["DOWN", "UP"],
+        RIGHT: ["UP", "DOWN"]
+    };
+
+    // 随机选择左转或右转
+    const choices = turns[direction];
+
+    let newDirection =
+        choices[Math.floor(Math.random() * 2)];
+
+    // 根据新方向计算下一步位置
+    function getNextPosition(dir) {
+        const next = {...snake[0]};
+
+        if (dir === "UP") next.y--;
+        if (dir === "DOWN") next.y++;
+        if (dir === "LEFT") next.x--;
+        if (dir === "RIGHT") next.x++;
+
+        return next;
     }
+
+    let newHead = getNextPosition(newDirection);
+
+    // 如果随机方向仍然会撞墙，则选择另一个方向
+    if (
+        newHead.x < 0 || newHead.x >= count ||
+        newHead.y < 0 || newHead.y >= count
+    ) {
+        newDirection =
+            choices.find(dir => dir !== newDirection);
+
+        newHead = getNextPosition(newDirection);
+    }
+
+    // 更新蛇的方向和位置
+    direction = newDirection;
+    nextDirection = newDirection;
+    head.x = newHead.x;
+    head.y = newHead.y;
+}
+
 
     const eating = head.x === food.x && head.y === food.y;
 
