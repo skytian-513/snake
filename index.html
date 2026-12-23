@@ -32,17 +32,21 @@ body {
 h1 {
     color: #39ff88;
     letter-spacing: 3px;
+    font-size: 32px;
 }
 
 .score-board {
     display: flex;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
     margin: 15px 0;
     font-size: 17px;
 }
 
 canvas {
     width: 100%;
+    aspect-ratio: 1 / 1;
     background: #17232c;
     border: 2px solid #39ff88;
     border-radius: 10px;
@@ -59,6 +63,7 @@ button {
     font-size: 16px;
     font-weight: bold;
     cursor: pointer;
+    touch-action: manipulation;
 }
 
 button:active {
@@ -130,9 +135,10 @@ button:active {
 </div>
 
 <script>
-   let timeLeft = 15;
-let countdownTimer = null;
-let speedMultiplier = 1; 
+/* =========================
+   一、游戏基本变量
+========================= */
+
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
@@ -141,15 +147,28 @@ const count = canvas.width / grid;
 
 let snake;
 let food;
+
 let direction;
 let nextDirection;
+
 let score = 0;
 let best = Number(localStorage.getItem("snakeBest")) || 0;
+
 let running = false;
 let paused = false;
+
 let timer = null;
+let countdownTimer = null;
+
+let timeLeft = 15;
+let speedMultiplier = 1;
 
 document.getElementById("best").textContent = best;
+
+
+/* =========================
+   二、初始化游戏
+========================= */
 
 function init() {
     snake = [
@@ -160,10 +179,12 @@ function init() {
 
     direction = "RIGHT";
     nextDirection = "RIGHT";
+
     score = 0;
     timeLeft = 15;
-speedMultiplier = 1;
-document.getElementById("time").textContent = 15;
+    speedMultiplier = 1;
+
+    document.getElementById("time").textContent = timeLeft;
 
     createFood();
     updateScore();
@@ -173,14 +194,26 @@ document.getElementById("time").textContent = 15;
         "准备好了吗？开始挑战！";
 }
 
+
+/* =========================
+   三、生成食物
+========================= */
+
 function createFood() {
     do {
         food = {
             x: Math.floor(Math.random() * count),
             y: Math.floor(Math.random() * count)
         };
-    } while (snake.some(p => p.x === food.x && p.y === food.y));
+    } while (
+        snake.some(p => p.x === food.x && p.y === food.y)
+    );
 }
+
+
+/* =========================
+   四、绘制游戏画面
+========================= */
 
 function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -204,6 +237,7 @@ function draw() {
     // 绘制食物
     ctx.fillStyle = "#ff5252";
     ctx.beginPath();
+
     ctx.arc(
         food.x * grid + grid / 2,
         food.y * grid + grid / 2,
@@ -211,28 +245,29 @@ function draw() {
         0,
         Math.PI * 2
     );
+
     ctx.fill();
 
-    // 绘制蛇
+    // 绘制蛇身
     snake.forEach((p, index) => {
-        ctx.fillStyle = index === 0 ? "#7dffb0" : "#39c978";
+        ctx.fillStyle =
+            index === 0 ? "#7dffb0" : "#39c978";
 
-        ctx.beginPath();
-        ctx.roundRect(
+        ctx.fillRect(
             p.x * grid + 2,
             p.y * grid + 2,
             grid - 4,
-            grid - 4,
-            5
+            grid - 4
         );
-        ctx.fill();
     });
 
-    // 蛇头眼睛
+    // 绘制蛇头眼睛
     const head = snake[0];
+
     ctx.fillStyle = "#102018";
 
-    let eye1, eye2;
+    let eye1;
+    let eye2;
 
     if (direction === "RIGHT") {
         eye1 = [13, 6];
@@ -250,6 +285,7 @@ function draw() {
 
     [eye1, eye2].forEach(e => {
         ctx.beginPath();
+
         ctx.arc(
             head.x * grid + e[0],
             head.y * grid + e[1],
@@ -257,9 +293,15 @@ function draw() {
             0,
             Math.PI * 2
         );
+
         ctx.fill();
     });
 }
+
+
+/* =========================
+   五、控制蛇的方向
+========================= */
 
 function changeDirection(dir) {
     if (!running || paused) return;
@@ -276,113 +318,20 @@ function changeDirection(dir) {
     }
 }
 
-function update() {
-    if (!running || paused) return;
 
-    direction = nextDirection;
+/* =========================
+   六、游戏速度
+========================= */
 
-    const head = {...snake[0]};
-
-    if (direction === "UP") head.y--;
-    if (direction === "DOWN") head.y++;
-    if (direction === "LEFT") head.x--;
-    if (direction === "RIGHT") head.x++;
-
-    
-// 撞墙检测：碰到边缘随机转弯
-if (
-    head.x < 0 || head.x >= count ||
-    head.y < 0 || head.y >= count
-) {
-
-    // 当前方向对应的左转和右转
-    const turns = {
-        UP: ["LEFT", "RIGHT"],
-        DOWN: ["RIGHT", "LEFT"],
-        LEFT: ["DOWN", "UP"],
-        RIGHT: ["UP", "DOWN"]
-    };
-
-    // 随机选择左转或右转
-    const choices = turns[direction];
-
-    let newDirection =
-        choices[Math.floor(Math.random() * 2)];
-
-    // 根据新方向计算下一步位置
-    function getNextPosition(dir) {
-        const next = {...snake[0]};
-
-        if (dir === "UP") next.y--;
-        if (dir === "DOWN") next.y++;
-        if (dir === "LEFT") next.x--;
-        if (dir === "RIGHT") next.x++;
-
-        return next;
-    }
-
-    let newHead = getNextPosition(newDirection);
-
-    // 如果随机方向仍然会撞墙，则选择另一个方向
-    if (
-        newHead.x < 0 || newHead.x >= count ||
-        newHead.y < 0 || newHead.y >= count
-    ) {
-        newDirection =
-            choices.find(dir => dir !== newDirection);
-
-        newHead = getNextPosition(newDirection);
-    }
-
-    // 更新蛇的方向和位置
-    direction = newDirection;
-    nextDirection = newDirection;
-    head.x = newHead.x;
-    head.y = newHead.y;
-}
-
-
-    const eating = head.x === food.x && head.y === food.y;
-
-    // 撞身体检测（未吃食物时允许进入尾巴即将离开的位置）
-    const body = eating ? snake : snake.slice(0, -1);
-
-    if (body.some(p => p.x === head.x && p.y === head.y)) {
-        gameOver();
-        return;
-    }
-
-    snake.unshift(head);
-
- if (eating) {
-    score += 10;
-    createFood();
-    updateScore();
-    updateSpeed();
-} else {
-    snake.pop();
-}
-
-    draw();
-}
-
-function updateScore() {
-    document.getElementById("score").textContent = score;
-
-    if (score > best) {
-        best = score;
-        localStorage.setItem("snakeBest", best);
-        document.getElementById("best").textContent = best;
-    }
-}
-    // 根据分数决定游戏速度
+// 根据分数决定速度
 function getSpeedMultiplier() {
     if (score >= 50) return 5;
     if (score >= 20) return 3;
+
     return 1;
 }
 
-// 更新游戏速度
+// 更新速度
 function updateSpeed() {
     const newSpeed = getSpeedMultiplier();
 
@@ -398,13 +347,137 @@ function updateSpeed() {
     }
 }
 
+
+/* =========================
+   七、游戏核心更新
+========================= */
+
+function update() {
+    if (!running || paused) return;
+
+    direction = nextDirection;
+
+    const head = {...snake[0]};
+
+    if (direction === "UP") head.y--;
+    if (direction === "DOWN") head.y++;
+    if (direction === "LEFT") head.x--;
+    if (direction === "RIGHT") head.x++;
+
+    // 碰到边界时随机左转或右转
+    if (
+        head.x < 0 || head.x >= count ||
+        head.y < 0 || head.y >= count
+    ) {
+        const turns = {
+            UP: ["LEFT", "RIGHT"],
+            DOWN: ["RIGHT", "LEFT"],
+            LEFT: ["DOWN", "UP"],
+            RIGHT: ["UP", "DOWN"]
+        };
+
+        const choices = turns[direction];
+
+        // 随机选择一个转弯方向
+        let newDirection =
+            choices[Math.floor(Math.random() * 2)];
+
+        function getNextPosition(dir) {
+            const next = {...snake[0]};
+
+            if (dir === "UP") next.y--;
+            if (dir === "DOWN") next.y++;
+            if (dir === "LEFT") next.x--;
+            if (dir === "RIGHT") next.x++;
+
+            return next;
+        }
+
+        let newHead = getNextPosition(newDirection);
+
+        // 如果新方向仍然撞墙，就改用另一个方向
+        if (
+            newHead.x < 0 || newHead.x >= count ||
+            newHead.y < 0 || newHead.y >= count
+        ) {
+            newDirection =
+                choices.find(dir => dir !== newDirection);
+
+            newHead = getNextPosition(newDirection);
+        }
+
+        direction = newDirection;
+        nextDirection = newDirection;
+
+        head.x = newHead.x;
+        head.y = newHead.y;
+    }
+
+    // 判断是否吃到食物
+    const eating =
+        head.x === food.x && head.y === food.y;
+
+    // 检查是否撞到身体
+    // 未吃食物时，尾巴本次会移动，因此允许进入尾巴原来的位置
+    const body = eating ? snake : snake.slice(0, -1);
+
+    if (
+        body.some(p => p.x === head.x && p.y === head.y)
+    ) {
+        gameOver();
+        return;
+    }
+
+    snake.unshift(head);
+
+    if (eating) {
+        score += 10;
+
+        createFood();
+        updateScore();
+        updateSpeed();
+    } else {
+        snake.pop();
+    }
+
+    draw();
+}
+
+
+/* =========================
+   八、分数和最高分
+========================= */
+
+function updateScore() {
+    document.getElementById("score").textContent = score;
+
+    if (score > best) {
+        best = score;
+
+        localStorage.setItem("snakeBest", best);
+
+        document.getElementById("best").textContent = best;
+    }
+}
+
+
+/* =========================
+   九、开始游戏和倒计时
+========================= */
+
 function startGame() {
+    // 正在运行时，不重复启动
     if (running && !paused) return;
 
-    if (timer) clearInterval(timer);
-    if (countdownTimer) clearInterval(countdownTimer);
+    // 清理旧计时器，防止重复
+    clearInterval(timer);
+    clearInterval(countdownTimer);
 
-    if (!running) init();
+    // 如果是新游戏，则重新初始化
+    // 如果是暂停后继续，则保留当前进度
+    if (!running) {
+        init();
+    }
 
     running = true;
     paused = false;
@@ -414,11 +487,13 @@ function startGame() {
 
     speedMultiplier = getSpeedMultiplier();
 
+    // 启动蛇的移动
     timer = setInterval(
         update,
         120 / speedMultiplier
     );
 
+    // 启动倒计时
     countdownTimer = setInterval(() => {
         if (!running || paused) return;
 
@@ -433,6 +508,11 @@ function startGame() {
     }, 1000);
 }
 
+
+/* =========================
+   十、暂停和继续
+========================= */
+
 function togglePause() {
     if (!running) return;
 
@@ -441,6 +521,11 @@ function togglePause() {
     document.getElementById("message").textContent =
         paused ? "游戏已暂停" : "继续挑战！";
 }
+
+
+/* =========================
+   十一、游戏结束
+========================= */
 
 function gameOver() {
     running = false;
@@ -460,16 +545,34 @@ function gameOver() {
     }
 
     document.getElementById("message").textContent =
-        "游戏结束！" + title + "！最终得分：" + score;
+        "游戏结束！" + title +
+        "！最终得分：" + score;
 
     draw();
 }
+
+
+/* =========================
+   十二、重新开始
+========================= */
+
 function resetGame() {
     clearInterval(timer);
+    clearInterval(countdownTimer);
+
+    timer = null;
+    countdownTimer = null;
+
     running = false;
     paused = false;
+
     init();
 }
+
+
+/* =========================
+   十三、电脑键盘控制
+========================= */
 
 document.addEventListener("keydown", e => {
     const keys = {
@@ -480,7 +583,11 @@ document.addEventListener("keydown", e => {
         w: "UP",
         s: "DOWN",
         a: "LEFT",
-        d: "RIGHT"
+        d: "RIGHT",
+        W: "UP",
+        S: "DOWN",
+        A: "LEFT",
+        D: "RIGHT"
     };
 
     if (keys[e.key]) {
@@ -489,7 +596,13 @@ document.addEventListener("keydown", e => {
     }
 });
 
+
+/* =========================
+   十四、启动时初始化
+========================= */
+
 init();
+
 </script>
 
 </body>
