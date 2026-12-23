@@ -129,6 +129,9 @@ button:active {
 </div>
 
 <script>
+   let timeLeft = 15;
+let countdownTimer = null;
+let speedMultiplier = 1; 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
@@ -157,6 +160,9 @@ function init() {
     direction = "RIGHT";
     nextDirection = "RIGHT";
     score = 0;
+    timeLeft = 15;
+speedMultiplier = 1;
+document.getElementById("time").textContent = 15;
 
     createFood();
     updateScore();
@@ -347,13 +353,14 @@ if (
 
     snake.unshift(head);
 
-    if (eating) {
-        score += 10;
-        createFood();
-        updateScore();
-    } else {
-        snake.pop();
-    }
+ if (eating) {
+    score += 10;
+    createFood();
+    updateScore();
+    updateSpeed();
+} else {
+    snake.pop();
+}
 
     draw();
 }
@@ -367,20 +374,62 @@ function updateScore() {
         document.getElementById("best").textContent = best;
     }
 }
+    // 根据分数决定游戏速度
+function getSpeedMultiplier() {
+    if (score >= 50) return 5;
+    if (score >= 20) return 3;
+    return 1;
+}
+
+// 更新游戏速度
+function updateSpeed() {
+    const newSpeed = getSpeedMultiplier();
+
+    if (newSpeed !== speedMultiplier) {
+        speedMultiplier = newSpeed;
+
+        clearInterval(timer);
+
+        timer = setInterval(
+            update,
+            120 / speedMultiplier
+        );
+    }
+}
 
 function startGame() {
     if (running && !paused) return;
 
     if (timer) clearInterval(timer);
+    if (countdownTimer) clearInterval(countdownTimer);
 
     if (!running) init();
 
     running = true;
     paused = false;
 
-    document.getElementById("message").textContent = "游戏进行中！";
+    document.getElementById("message").textContent =
+        "挑战开始！";
 
-    timer = setInterval(update, 120);
+    speedMultiplier = getSpeedMultiplier();
+
+    timer = setInterval(
+        update,
+        120 / speedMultiplier
+    );
+
+    countdownTimer = setInterval(() => {
+        if (!running || paused) return;
+
+        timeLeft--;
+
+        document.getElementById("time").textContent =
+            timeLeft;
+
+        if (timeLeft <= 0) {
+            gameOver();
+        }
+    }, 1000);
 }
 
 function togglePause() {
@@ -395,14 +444,25 @@ function togglePause() {
 function gameOver() {
     running = false;
     paused = false;
+
     clearInterval(timer);
+    clearInterval(countdownTimer);
+
+    let title;
+
+    if (score >= 50) {
+        title = "天神的臣子";
+    } else if (score >= 20) {
+        title = "路边野狗";
+    } else {
+        title = "挑战失败";
+    }
 
     document.getElementById("message").textContent =
-        "游戏结束！你的得分：" + score;
+        "游戏结束！" + title + "！最终得分：" + score;
 
     draw();
 }
-
 function resetGame() {
     clearInterval(timer);
     running = false;
